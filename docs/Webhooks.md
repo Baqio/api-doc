@@ -30,10 +30,10 @@ Liste des événements (topic) qui sont envoyés :
 - commission_line.updated
 
 **Expédition (fulfillment)**
-- picking_requested: Préparation demandée
-- picking_started: Préparation commencée
-- picking_completed: Préparation terminée
-- picking_cancelled: Annulation de la demande de préparation
+- fulfillment.picking_requested: Préparation demandée
+- fulfillment.picking_started: Préparation commencée
+- fulfillment.picking_completed: Préparation terminée
+- fulfillment.picking_cancelled: Annulation de la demande de préparation
 
 
 **Produit (product)**
