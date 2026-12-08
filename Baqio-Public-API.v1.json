@@ -27075,6 +27075,38 @@
         ]
       }
     },
+    "/fulfillments/{id}/start_picking": {
+      "parameters": [
+        {
+          "schema": {
+            "type": "string"
+          },
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "ID de l'expédition"
+        }
+      ],
+      "post": {
+        "summary": "Marquer une expédition comme en cours de préparation",
+        "operationId": "post-fulfillment-start-picking",
+        "description": "Signale que la préparation d'une expédition a commencé : elle passe de « préparation demandée » à « préparation en cours » et `picking_started_at` est renseigné. Le webhook `fulfillment.picking_started` est envoyé.\n\nAucun paramètre n'est requis. La requête doit être signée avec l'en-tête `X-Baqio-Hmac-Sha256` (voir « Signature des requêtes POST »), calculé sur un corps vide.\n\nL'appel peut être rejoué sans risque, par exemple après une coupure réseau : si la préparation est déjà commencée ou terminée, il répond `200` sans rien modifier et sans renvoyer de webhook.\n\nLe champ `status` de l'expédition reste `validated` : l'avancement de la préparation se lit dans `picking_requested_at`, `picking_started_at` et `picking_completed_at`. Pour lister les expéditions selon leur étape de préparation, utilisez `GET /fulfillments` avec `q[global_status]=picking_requested` (demandée), `q[global_status]=picking_ongoing` (en cours) ou `q[global_status]=picking_completed` (terminée).\n\nUne fois la préparation terminée, appelez `POST /fulfillments/{id}/complete_picking`.",
+        "responses": {
+          "200": {
+            "description": "OK, sans contenu (préparation commencée, ou déjà commencée)"
+          },
+          "401": {
+            "description": "Authentification ou signature invalide"
+          },
+          "404": {
+            "description": "Expédition introuvable"
+          }
+        },
+        "tags": [
+          "Expéditions"
+        ]
+      }
+    },
     "/fulfillments/{id}/complete_picking": {
       "parameters": [
         {
