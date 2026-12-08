@@ -193,7 +193,7 @@
             "name": "q",
             "style": "deepObject",
             "explode": true,
-            "description": "Filtres de recherche Ransack (voir « Recherche »). Exemples : `q[reference_eq]=123`, `q[updated_at_gteq]=2026-01-01`, `q[billing_information_email_eq]=contact@baqio.com`."
+            "description": "Filtres de recherche Ransack (voir « Recherche »). Exemples : `q[reference_eq]=123`, `q[updated_at_gteq]=2026-01-01`, `q[billing_information_email_eq]=contact@baqio.com`. Clients d'une zone : `q[with_zone_tags][]=7` ; avec plusieurs valeurs, le client doit avoir au moins une des zones."
           },
           {
             "schema": {
@@ -27345,6 +27345,75 @@
           "Événements"
         ]
       }
+    },
+    "/users": {
+      "get": {
+        "summary": "Liste des utilisateurs",
+        "operationId": "get-users",
+        "description": "Liste des utilisateurs du back-office du compte, triés par `id`, avec les deux droits qui déterminent les clients auxquels chacun a accès :\n\n- `zone_tags` : les zones affectées à l'utilisateur. Il ne voit que les clients qui ont au moins une de ces zones (champ `zone_tags` du client), ainsi que leurs commandes. Sans zone, il voit tous les clients. Un client sans zone n'est visible que des utilisateurs sans zone.\n- `scoped` : le droit « Restreints ». L'utilisateur ne peut modifier ou supprimer que les clients dont il est propriétaire (champ `user_id` du client).\n\nLes `id` sont ceux des champs `user_id` des autres appels (clients, notes, rappels, événements). Les utilisateurs de caisse et les invitations en attente ne sont pas renvoyés : un `user_id` peut donc désigner un utilisateur absent de cette liste.\n\nÀ ne pas confondre avec les représentants (`GET /sales_agents`), qui servent au calcul des commissions et ne portent aucun droit d'accès.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "in": "query",
+            "name": "page",
+            "description": "Numéro de page (50 éléments par page). Voir « Pagination »."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                },
+                "examples": {
+                  "example": {
+                    "value": [
+                      {
+                        "id": 1482,
+                        "name": "Camille Morel",
+                        "email": "camille.morel@example.com",
+                        "scoped": true,
+                        "zone_tags": [
+                          {
+                            "id": 12,
+                            "name": "Nord"
+                          },
+                          {
+                            "id": 7,
+                            "name": "Sud-Ouest"
+                          }
+                        ]
+                      },
+                      {
+                        "id": 1507,
+                        "name": "Julien Petit",
+                        "email": "julien.petit@example.com",
+                        "scoped": false,
+                        "zone_tags": []
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification invalide"
+          }
+        },
+        "tags": [
+          "Utilisateurs"
+        ]
+      }
     }
   },
   "components": {
@@ -27516,6 +27585,15 @@
             "block_orders": false,
             "sticky_note": false,
             "customer_tags": [],
+            "zone_tags": [
+              {
+                "id": 7,
+                "account_id": 520,
+                "name": "Sud-Ouest",
+                "created_at": "2019-11-04T10:12:41.000+01:00",
+                "updated_at": "2019-11-04T10:12:41.000+01:00"
+              }
+            ],
             "billing_information": {
               "id": 217809,
               "billable_id": 124407,
@@ -27667,6 +27745,12 @@
             "type": "integer",
             "description": "ID de l'entrepôt assigné au client si existant\n"
           },
+          "user_id": {
+            "type": "integer",
+            "nullable": true,
+            "readOnly": true,
+            "description": "ID de l'utilisateur propriétaire du client (voir `GET /users`). Lecture seule."
+          },
           "billing_information": {
             "$ref": "#/components/schemas/BillingInformation"
           },
@@ -27677,6 +27761,14 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CustomerTag"
+            }
+          },
+          "zone_tags": {
+            "type": "array",
+            "readOnly": true,
+            "description": "Zones du client. Un utilisateur limité à des zones ne voit que les clients qui ont au moins une de ses zones (voir `GET /users`). Lecture seule.",
+            "items": {
+              "$ref": "#/components/schemas/ZoneTag"
             }
           },
           "current_pipeline_steps": {
@@ -31536,6 +31628,49 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "ZoneTag": {
+        "title": "ZoneTag",
+        "type": "object",
+        "description": "Zone de clients.",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "User": {
+        "title": "User",
+        "type": "object",
+        "description": "Utilisateur du back-office du compte, avec les droits qui déterminent les clients auxquels il a accès.",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nom de l'utilisateur"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email de connexion de l'utilisateur"
+          },
+          "scoped": {
+            "type": "boolean",
+            "description": "Droit « Restreints ». À `true`, l'utilisateur ne peut modifier ou supprimer que les clients dont il est propriétaire (champ `user_id` du client)."
+          },
+          "zone_tags": {
+            "type": "array",
+            "description": "Zones affectées à l'utilisateur, triées par nom. Il ne voit que les clients qui ont au moins une de ces zones (champ `zone_tags` du client). Tableau vide : il voit tous les clients.",
+            "items": {
+              "$ref": "#/components/schemas/ZoneTag"
+            }
           }
         }
       },
