@@ -173,7 +173,8 @@
                               "name": "Prospection cavistes"
                             }
                           }
-                        ]
+                        ],
+                        "vvp_id": "4521"
                       }
                     ]
                   }
@@ -193,7 +194,7 @@
             "name": "q",
             "style": "deepObject",
             "explode": true,
-            "description": "Filtres de recherche Ransack (voir « Recherche »). Exemples : `q[reference_eq]=123`, `q[updated_at_gteq]=2026-01-01`, `q[billing_information_email_eq]=contact@baqio.com`. Clients d'une zone : `q[with_zone_tags][]=7` ; avec plusieurs valeurs, le client doit avoir au moins une des zones."
+            "description": "Filtres de recherche Ransack (voir « Recherche »). Exemples : `q[reference_eq]=123`, `q[updated_at_gteq]=2026-01-01`, `q[billing_information_email_eq]=contact@baqio.com`. Clients d'une zone : `q[with_zone_tags][]=7` ; avec plusieurs valeurs, le client doit avoir au moins une des zones. Client VinoVentesPro : `q[customer_references_kind_eq]=vvp&q[customer_references_external_id_eq]=4521`."
           },
           {
             "schema": {
@@ -354,6 +355,11 @@
                         "type": "string",
                         "description": "Référence unique du client",
                         "example": "CL4151414"
+                      },
+                      "vvp_id": {
+                        "type": "string",
+                        "description": "Identifiant du client dans VinoVentesPro. Une valeur vide ne modifie pas l'identifiant existant.",
+                        "example": "4521"
                       },
                       "created_at": {
                         "type": "string",
@@ -2263,7 +2269,7 @@
             "name": "q",
             "style": "deepObject",
             "explode": true,
-            "description": "Filtres de recherche Ransack (voir « Recherche »). Exemples : `q[reference_eq]=CMD-001`, `q[state_in][]=validated`, `q[updated_at_gteq]=2026-01-01`, `q[customer_id_eq]=124389`."
+            "description": "Filtres de recherche Ransack (voir « Recherche »). Exemples : `q[reference_eq]=CMD-001`, `q[state_in][]=validated`, `q[updated_at_gteq]=2026-01-01`, `q[customer_id_eq]=124389`. Par identifiant externe : `q[external_id_eq]=VVP-889`."
           },
           {
             "schema": {
@@ -2338,6 +2344,11 @@
                         "type": "string",
                         "description": "Référence unique de la commande dans le compte. Sert aussi à identifier la commande pour les changements d'état."
                       },
+                      "external_id": {
+                        "type": "string",
+                        "description": "Identifiant de la commande dans votre logiciel, enregistré tel quel. Il n'est pas affiché dans Baqio et ne sert pas au dédoublonnage (c'est le rôle de `reference`). Retrouvez la commande avec `GET /orders?q[external_id_eq]=<id>`.",
+                        "example": "VVP-889"
+                      },
                       "state": {
                         "type": "string",
                         "enum": [
@@ -2404,7 +2415,7 @@
                       },
                       "customer": {
                         "type": "object",
-                        "description": "Client existant (`id`, `reference` ou `woocommerce_id`) ou nouveau client (mêmes champs que `POST /customers`).",
+                        "description": "Client existant (`id`, `reference`, `woocommerce_id` ou `vvp_id`) ou nouveau client (mêmes champs que `POST /customers`).",
                         "properties": {
                           "id": {
                             "type": "integer"
@@ -2414,6 +2425,11 @@
                           },
                           "woocommerce_id": {
                             "type": "string"
+                          },
+                          "vvp_id": {
+                            "type": "string",
+                            "description": "Identifiant du client dans VinoVentesPro. Sert à retrouver un client existant ; s'il est créé par la commande, cet identifiant lui est associé.",
+                            "example": "4521"
                           },
                           "billing_information": {
                             "$ref": "#/components/schemas/BillingInformation"
@@ -2611,7 +2627,7 @@
           },
           "description": "Plusieurs possibilités sont offertes pour la création d'une commande en API sur Baqio. \n\n### Informations minimales à fournir\n\nNous décrivons ici les informations minimales à fournir pour la création d'une commande. \n\n#### Client\n\nDans le cas d'un client existant, vous pouvez transmettre son id, sa référence ou son identifiant woocommerce : \n\n```json\n\"customer\": {\n\tid: 123,\n\treference: 'BAQIO',\n\twoocommerce_id: '123456789'\n}\n```\n\nDans le cas d'un nouveau client, il faudra transmettre au minimum les informations suivantes: \n\n```json\n\"customer\": {\n\t\"billing_information\": {\n\t\t\"company_name\": \"BAQIO\",\n\t\t\"last_name\": \"Gautier\",\n\t\t\"first_name\": \"Sylvain\",\n\t\t\"country_code\": \"FR\"\n\t}\n}\n```\n\nSoit company_name est indiqué et les deux autres champs ne sont pas obligatoires, sinon il faut remplir first_name et last_name.\n\n#### Commande\n\nLes informations facultatives suivantes peuvent être indiquées : \n\n- `date` : Date de la commande\n- `order_type` (normal / samples / primeur) : type de commande (normale, primeur, échantillons)\n- `note` : Note interne sur cette commande\n- `reference` : Référence de la commande, **obligatoire** et unique parmi les commandes\n- `sales_agent_id` : Id du représentant commercial\n- `warehouse_id` : Id de l'entrepôt de départ des produits\n- `register_id`: Id du point de vente\n- `price_grid_id` : Id de la grille tarifaire. Si elle n'est pas renseignée, c'est celle du point de vente si il est renseignée. Sinon c'est celle du client qui s'applique. Si il n'en a pas, c'est celle par défaut définie au niveau du compte.\n\n#### Lignes de commandes\n\nAu niveau des lignes de commande, il faut au minimum fournir un tableau de hash contenant pour chaque ligne : \n\n```json\n\"order_lines\": [\n\t{\n\t\t\"product_variant_sku\": 'RDP',\n\t\t\"quantity\": 12\n\t}\n]\n```\n\nPar défaut, c'est le prix unitaire du produit pour la grille tarifaire qui est appliqué sur une ligne de commande. Si vous souhaitez modifier manuellement le prix unitaire, il faut renseigner le montant unitaire de la ligne. Dans le cas où la grille est définie en HT il s'agit du montant unitaire HT, dans le cas où la grille est définie en TTC, c'est le montant unitaire TTC :\n\n```json\n\"order_lines\": [\n\t{\n\t\t\"product_variant_sku\": 'RDP',\n\t\t\"quantity\": 12,\n\t\t\"manual_price\": 7.5\n\t}\n]\n```\n\nLes informations facultatives suivantes peuvent être renseignée :\n\n- `capsule_id` : Id de la capsule CRD utilisée. Sinon par défaut celle applicable (CRD ou Neutre) définie au niveau du produit qui s'applique\n- `product_label_id` : Id de l'habillage utilisé. Sinon par défaut, c'est celui applicable pour le client ou pour la grille tarifaire qui s'applique.\n- `batch_id` : Id du numéro de lot. Sinon c'est celui par défaut qui s'applique.\n- `note` : Information complémentaire indiquée sur la ligne de commande.\n\n#### Frais de port\n\nIl est possible d'indiquer des frais de port sur la commande.\n\n```json\n\"shipping_line\": {\n   \"fulfillment_service_id\": null,\n\t \"calculation_method\": 'auto',\n\t \"price\": 0,\n   \"price_with_tax\": 0,\n}\n```\n\nVous pouvez spécifier manuellement des frais de port à appliquer à la commande. \n\nDans ce cas le champ `calculation_method` doit prendre la valeur '`manual`'. Vous pouvez alors indiquer le montant HT et TTC des frais de port avec `price` et `price_with_tax`.\n\nIl est également possible d'indiquer un transporteur (`fulfillment_service_id`), si le champ `calculation_method` est vide ou à auto, les frais de transport seront calculés automatiquement en fonction de la grille définie au niveau du transporteur.\n\nDe la même façon, vous pouvez définir manuellement les frais de port quand un transporteur est sélectionné.\n\n#### Règlements\n\nIl est possible d'indiquer un ou plusieurs règlements sur la commande.\n\nDans un premier temps, vous pouvez récupérer la liste des moyens de paiements via le endpoint \"payment_sources\".\n\nVous pouvez ensuite indiquer la liste des règlements : \n\n```json\n\"payments\": [\n    {\n      \"date\": '09/06/2020',\n      \"payment_source_id\": 709,\n      \"source_reference\": 'ST8171',\n      \"comment\": 'paiement stripe',\n      \"amount\": 100.0\n    }\n  ]\n```\n\nLes champs date, payment_source_id et amount sont obligatoires.\n\n### Etats de la commande \n\nSi vous renvoyez une commande avec la même référence mais que vous spécifiez un state différent, celle-ci sera mise à jour. \n\n- Si la commande est à l'état 'pending' et que vous passez le state 'validated', cela validera la commande et réservera le stock.\n- Si la commande est à l'état 'pending' ou 'validated' et que vous passez l'état 'removed', cela annulera la commande.\n- Si la commande est à l'état 'invoiced' et que vous passez l'état 'cancelled', la commande sera annulée et un avoir sera créé."
         },
-        "description": "Crée une commande, ou change l'état d'une commande existante identifiée par sa `reference`. La requête doit être signée avec l'en-tête `X-Baqio-Hmac-Sha256` (voir « Signature des requêtes POST »).\n\n### Traitement asynchrone\n\nLa requête est d'abord contrôlée, puis la création ou le changement d'état est exécuté **en arrière-plan**. Une réponse `200` signifie que la demande est acceptée, pas que la commande existe déjà : le corps est vide et ne contient pas l'id de la commande. Pour la retrouver, interrogez `GET /orders?q[reference_eq]=<reference>` quelques secondes plus tard.\n\n### Choix du traitement\n\nLe traitement dépend de `order.reference` et `order.state` :\n\n1. **Une commande du compte porte déjà cette `reference` et `state` est renseigné** : changement d'état de cette commande (voir ci-dessous).\n2. **Sinon** : création d'une nouvelle commande.\n\n#### Changements d'état d'une commande existante\n\n| État actuel | `state` envoyé | Effet | Réponse |\n|---|---|---|---|\n| `pending` | `validated` | Valide la commande et réserve le stock. | `200`, ou `422` si les quantités de la réservation liée sont insuffisantes |\n| `pending` ou `validated` | `removed` | Annule la commande, avec le motif `cancel_reason` s'il est fourni. | `200` |\n| `invoiced` | `cancelled` | Annule la commande et crée un avoir, avec le motif `cancel_reason`. | `200` |\n| quel qu'il soit | `replace` | Annule la dernière commande non annulée portant cette référence (motif « Remplacement via API ») et renomme sa référence en `<reference>_cancelled`, puis crée une nouvelle commande avec le contenu envoyé. | `200`, ou `422` si un SKU est inconnu |\n| autre combinaison | | Aucune action. | `204` |\n\nPour un changement d'état autre que `replace`, seuls `reference`, `state` et `cancel_reason` sont lus : le reste du contenu est ignoré.\n\n#### Création\n\n- **Contrôle préalable** : chaque `order_lines[].product_variant_sku` doit correspondre à une variante produit non supprimée du compte, sinon la requête est refusée en `422` avec la liste des SKU inconnus. Aucun autre champ n'est contrôlé de façon synchrone.\n- **Référence déjà utilisée** : si une commande du compte porte déjà cette `reference` (et que `state` n'est pas renseigné), la requête répond `200` mais **aucune commande n'est créée**.\n- **Client** : recherché successivement par `customer.id`, `customer.reference` puis `customer.woocommerce_id` parmi les clients visibles du compte. S'il n'est pas trouvé, un nouveau client est créé avec le contenu de `customer` (et `woocommerce_id` lui est associé s'il est fourni).\n- **Validation immédiate** : avec `\"state\": \"validated\"`, la commande créée est validée directement si les quantités de la réservation liée le permettent ; sinon elle reste à l'état `pending`.\n- **Canal** : `channel` vaut `api` (par défaut) ou `vvp`. Toute autre valeur est remplacée par `api`.\n- **Identifiants liés** : `sales_agent_id`, `warehouse_id`, `price_grid_id`, `register_id`, `order_campaign_id` et `booking_order_id` sont ignorés s'ils ne correspondent à aucun élément actif du compte. Avec `booking_order_id`, la commande est rattachée à la réservation et reprend sa campagne.\n- **Étiquettes** : les `order_tag_ids` inconnus sont ignorés.\n- **Adresse de livraison** : `shipping_information` remplace l'adresse de facturation du client pour la livraison (`use_billing_address` est forcé à `false`) et recalcule le régime de droits d'accises.\n- **Règlements** : un règlement invalide (champ obligatoire manquant, date hors période comptable…) est ignoré sans erreur.\n\nLe détail de chaque bloc (client, lignes, frais de port, règlements) est décrit dans le corps de la requête.",
+        "description": "Crée une commande, ou change l'état d'une commande existante identifiée par sa `reference`. La requête doit être signée avec l'en-tête `X-Baqio-Hmac-Sha256` (voir « Signature des requêtes POST »).\n\n### Traitement asynchrone\n\nLa requête est d'abord contrôlée, puis la création ou le changement d'état est exécuté **en arrière-plan**. Une réponse `200` signifie que la demande est acceptée, pas que la commande existe déjà : le corps est vide et ne contient pas l'id de la commande. Pour la retrouver, interrogez `GET /orders?q[reference_eq]=<reference>` quelques secondes plus tard.\n\n### Choix du traitement\n\nLe traitement dépend de `order.reference` et `order.state` :\n\n1. **Une commande du compte porte déjà cette `reference` et `state` est renseigné** : changement d'état de cette commande (voir ci-dessous).\n2. **Sinon** : création d'une nouvelle commande.\n\n#### Changements d'état d'une commande existante\n\n| État actuel | `state` envoyé | Effet | Réponse |\n|---|---|---|---|\n| `pending` | `validated` | Valide la commande et réserve le stock. | `200`, ou `422` si les quantités de la réservation liée sont insuffisantes |\n| `pending` ou `validated` | `removed` | Annule la commande, avec le motif `cancel_reason` s'il est fourni. | `200` |\n| `invoiced` | `cancelled` | Annule la commande et crée un avoir, avec le motif `cancel_reason`. | `200` |\n| quel qu'il soit | `replace` | Annule la dernière commande non annulée portant cette référence (motif « Remplacement via API ») et renomme sa référence en `<reference>_cancelled`, puis crée une nouvelle commande avec le contenu envoyé. | `200`, ou `422` si un SKU est inconnu |\n| autre combinaison | | Aucune action. | `204` |\n\nPour un changement d'état autre que `replace`, seuls `reference`, `state` et `cancel_reason` sont lus : le reste du contenu est ignoré.\n\n#### Création\n\n- **Contrôle préalable** : chaque `order_lines[].product_variant_sku` doit correspondre à une variante produit non supprimée du compte, sinon la requête est refusée en `422` avec la liste des SKU inconnus. Aucun autre champ n'est contrôlé de façon synchrone.\n- **Référence déjà utilisée** : si une commande du compte porte déjà cette `reference` (et que `state` n'est pas renseigné), la requête répond `200` mais **aucune commande n'est créée**.\n- **Client** : recherché successivement par `customer.id`, `customer.reference`, `customer.woocommerce_id` puis `customer.vvp_id` parmi les clients visibles du compte. S'il n'est pas trouvé, un nouveau client est créé avec le contenu de `customer` (et `woocommerce_id` ou `vvp_id` lui est associé s'il est fourni). Un client existant n'est pas modifié : pour lui associer un `vvp_id`, utilisez `PUT /customers/{id}`.\n- **Identifiant externe** : `external_id` est enregistré sur la commande créée. Il n'est ni affiché dans Baqio ni contrôlé (pas d'unicité).\n- **Validation immédiate** : avec `\"state\": \"validated\"`, la commande créée est validée directement si les quantités de la réservation liée le permettent ; sinon elle reste à l'état `pending`.\n- **Canal** : `channel` vaut `api` (par défaut) ou `vvp`. Toute autre valeur est remplacée par `api`.\n- **Identifiants liés** : `sales_agent_id`, `warehouse_id`, `price_grid_id`, `register_id`, `order_campaign_id` et `booking_order_id` sont ignorés s'ils ne correspondent à aucun élément actif du compte. Avec `booking_order_id`, la commande est rattachée à la réservation et reprend sa campagne.\n- **Étiquettes** : les `order_tag_ids` inconnus sont ignorés.\n- **Adresse de livraison** : `shipping_information` remplace l'adresse de facturation du client pour la livraison (`use_billing_address` est forcé à `false`) et recalcule le régime de droits d'accises.\n- **Règlements** : un règlement invalide (champ obligatoire manquant, date hors période comptable…) est ignoré sans erreur.\n\nLe détail de chaque bloc (client, lignes, frais de port, règlements) est décrit dans le corps de la requête.",
         "tags": [
           "Commandes"
         ]
@@ -27719,6 +27735,12 @@
             "description": "Référence unique du client",
             "example": "CL4151414"
           },
+          "vvp_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Identifiant du client dans VinoVentesPro. Enregistré par `POST /customers`, `PUT /customers/{id}` et `POST /orders` (client créé par la commande) ; une valeur vide ne modifie pas l'identifiant existant. Filtre : `q[customer_references_kind_eq]=vvp&q[customer_references_external_id_eq]=<id>`.",
+            "example": "4521"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -28521,7 +28543,10 @@
             "type": "string"
           },
           "external_id": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Identifiant de la commande dans le logiciel qui l'a transmise (par exemple VinoVentesPro), renseigné par `POST /orders`. Contrairement à `reference`, il n'est pas affiché dans Baqio. Filtre : `q[external_id_eq]=<id>`.",
+            "example": "VVP-889"
           },
           "price_with_tax": {
             "type": "boolean"
