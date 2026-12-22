@@ -9305,7 +9305,7 @@
       "put": {
         "summary": "Mise à jour d'une commande",
         "operationId": "put-orders-id",
-        "description": "Met à jour l'en-tête d'une commande (référence, note, date, entrepôt, informations de facturation et de livraison…). Les lignes de commande ne sont pas modifiables par ce endpoint. Accepte aussi la méthode `PATCH`.\n\nUne fois la facture ou le ticket émis (état `invoiced`, ou `cancelled` après avoir), seuls restent modifiables `note`, `reference`, `order_tag_ids` et `payment_information.discount_rate` (escompte), ainsi que `sales_agent_id` tant que la commande est facturée (`invoiced`) et que sa facture ou son ticket n'est dans aucun relevé de commission, et `register_id` tant que la caisse n'est pas clôturée le jour de la facture ou du ticket. Si la requête contient un autre champ, elle est refusée en entier avec une erreur 422 qui liste les champs refusés, et rien n'est enregistré.\n\nLa requête doit être signée avec l'en-tête `X-Baqio-Hmac-Sha256` (voir Authentification).",
+        "description": "Met à jour l'en-tête d'une commande (référence, note, date, entrepôt, informations de facturation et de livraison…). Les lignes de commande ne sont pas modifiables par ce endpoint. Accepte aussi la méthode `PATCH`.\n\nUne fois la facture ou le ticket émis (état `invoiced`, ou `cancelled` après avoir), seuls restent modifiables `note`, `reference`, `order_tag_ids` et `payment_information.discount_rate` (escompte), ainsi que `sales_agent_id` tant que la commande est facturée (`invoiced`) et que sa facture ou son ticket n'est dans aucun relevé de commission, et `register_id` tant que la caisse n'est pas clôturée le jour de la facture ou du ticket. Si la requête contient un autre champ, elle est refusée en entier avec une erreur 422 qui liste les champs refusés, et rien n'est enregistré.\n\n`sales_agent_id` doit désigner un représentant commercial non supprimé du compte. Sinon la requête est refusée avec une erreur 422 (`sales agent <id> doesn't exist`) et rien n'est enregistré. Renvoyer l'identifiant actuel reste accepté, même si ce représentant a été supprimé depuis, et `null` retire le représentant.\n\nLa requête doit être signée avec l'en-tête `X-Baqio-Hmac-Sha256` (voir Authentification).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9338,7 +9338,7 @@
             "description": "Commande introuvable"
           },
           "422": {
-            "description": "Erreurs de validation (corps vide), tags de commande inconnus, ou champs non modifiables sur une commande facturée",
+            "description": "Erreurs de validation (corps vide), tags de commande ou représentant commercial inconnus, ou champs non modifiables sur une commande facturée",
             "content": {
               "application/json": {
                 "schema": {
@@ -9357,6 +9357,13 @@
                     "value": {
                       "errors": [
                         "order tag 999 doesn't exist"
+                      ]
+                    }
+                  },
+                  "representant_inconnu": {
+                    "value": {
+                      "errors": [
+                        "sales agent 999 doesn't exist"
                       ]
                     }
                   },
