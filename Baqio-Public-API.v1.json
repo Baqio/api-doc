@@ -9305,7 +9305,7 @@
       "put": {
         "summary": "Mise à jour d'une commande",
         "operationId": "put-orders-id",
-        "description": "Met à jour l'en-tête d'une commande (référence, note, date, entrepôt, informations de facturation et de livraison…). Les lignes de commande ne sont pas modifiables par ce endpoint. Accepte aussi la méthode `PATCH`.\n\nLa requête doit être signée avec l'en-tête `X-Baqio-Hmac-Sha256` (voir Authentification).",
+        "description": "Met à jour l'en-tête d'une commande (référence, note, date, entrepôt, informations de facturation et de livraison…). Les lignes de commande ne sont pas modifiables par ce endpoint. Accepte aussi la méthode `PATCH`.\n\nUne fois la facture ou le ticket émis (état `invoiced`, ou `cancelled` après avoir), seuls restent modifiables `note`, `reference`, `order_tag_ids` et `payment_information.discount_rate` (escompte). Si la requête contient un autre champ, elle est refusée en entier avec une erreur 422 qui liste les champs refusés, et rien n'est enregistré.\n\nLa requête doit être signée avec l'en-tête `X-Baqio-Hmac-Sha256` (voir Authentification).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9338,7 +9338,7 @@
             "description": "Commande introuvable"
           },
           "422": {
-            "description": "Erreurs de validation (corps vide), ou tags de commande inconnus",
+            "description": "Erreurs de validation (corps vide), tags de commande inconnus, ou champs non modifiables sur une commande facturée",
             "content": {
               "application/json": {
                 "schema": {
@@ -9357,6 +9357,14 @@
                     "value": {
                       "errors": [
                         "order tag 999 doesn't exist"
+                      ]
+                    }
+                  },
+                  "commande_facturee": {
+                    "value": {
+                      "errors": [
+                        "customer_id can no longer be updated: the order is invoiced",
+                        "billing_information can no longer be updated: the order is invoiced"
                       ]
                     }
                   }
